@@ -15,6 +15,7 @@ enum {
 	SM_THERMAL_CALIB_READ,
 	SM_A1_PWRC_SET,
 	SM_A1_PWRC_GET,
+	SM_GET_CPU_SPEED_BIN,
 };
 
 struct meson_sm_firmware;
