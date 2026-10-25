@@ -24,6 +24,21 @@ config ARM_AIROHA_SOC_CPUFREQ
 	help
 	  This adds the CPUFreq driver for Airoha EN7581 SoCs.
 
+config ARM_AMLOGIC_SOC_CPUFREQ
+	tristate "Amlogic SoC CPUFreq support"
+	depends on ARCH_MESON || COMPILE_TEST
+	depends on CPUFREQ_DT
+	depends on MESON_SM
+	help
+	  This adds SoC-specific CPUFreq support for Amlogic platforms.
+
+	  The driver handles platform-specific initialization required for
+	  CPU frequency scaling, including retrieving SoC information from
+	  firmware and configuring CPU operating points before registering the
+	  cpufreq-dt driver.
+
+	  If in doubt, say N.
+
 config ARM_APPLE_SOC_CPUFREQ
 	tristate "Apple Silicon SoC CPUFreq support"
 	depends on ARCH_APPLE || (COMPILE_TEST && 64BIT)
