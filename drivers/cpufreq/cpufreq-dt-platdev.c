@@ -115,7 +115,15 @@ static const struct of_device_id blocklist[] __initconst = {
 	{ .compatible = "allwinner,sun50i-h618", },
 	{ .compatible = "allwinner,sun50i-h700", },
 
+	{ .compatible = "amlogic,a4", },
+	{ .compatible = "amlogic,a5", },
+	{ .compatible = "amlogic,a9", },
+	{ .compatible = "amlogic,c3", },
 	{ .compatible = "amlogic,s4", },
+	{ .compatible = "amlogic,s6", },
+	{ .compatible = "amlogic,s7", },
+	{ .compatible = "amlogic,s7d", },
+	{ .compatible = "amlogic,t7", },
 
 	{ .compatible = "apple,arm-platform", },
 

@@ -182,7 +182,7 @@ static int meson_pwm_calc(struct pwm_chip *chip, struct pwm_device *pwm,
 	if (freq > ULONG_MAX)
 		freq = ULONG_MAX;
 
-	fin_freq = clk_round_rate(channel->clk, freq);
+	fin_freq = clk_get_rate(channel->clk);
 	if (fin_freq <= 0) {
 		dev_err(pwmchip_parent(chip),
 			"invalid source clock frequency %llu\n", freq);

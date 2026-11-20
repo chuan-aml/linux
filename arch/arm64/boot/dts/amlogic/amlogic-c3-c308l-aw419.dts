@@ -6,6 +6,7 @@
 /dts-v1/;
 
 #include "amlogic-c3.dtsi"
+#include "amlogic-c3-cpu-opp.dtsi"
 
 / {
 	model = "Amlogic C308l aw419 Development Board";

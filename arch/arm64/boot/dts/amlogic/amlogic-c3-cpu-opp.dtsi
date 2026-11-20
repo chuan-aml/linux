@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Copyright (c) 2026 Amlogic, Inc. All rights reserved.
+ */
+
+/ {
+	a35_opp_table: a35_opp_table {
+		compatible = "operating-points-v2";
+		opp-shared;
+
+		opp-100000000 {
+			opp-hz = /bits/ 64 <100000000>;
+			opp-microvolt = <779000>;
+			opp-microvolt-speed0 = <779000>;
+			opp-microvolt-speed1 = <759000>;
+			opp-microvolt-speed2 = <729000>;
+		};
+
+		opp-250000000 {
+			opp-hz = /bits/ 64 <250000000>;
+			opp-microvolt = <779000>;
+			opp-microvolt-speed0 = <779000>;
+			opp-microvolt-speed1 = <759000>;
+			opp-microvolt-speed2 = <729000>;
+		};
+
+		opp-500000000 {
+			opp-hz = /bits/ 64 <500000000>;
+			opp-microvolt = <779000>;
+			opp-microvolt-speed0 = <779000>;
+			opp-microvolt-speed1 = <759000>;
+			opp-microvolt-speed2 = <729000>;
+		};
+
+		opp-666666000 {
+			opp-hz = /bits/ 64 <666666000>;
+			opp-microvolt = <779000>;
+			opp-microvolt-speed0 = <779000>;
+			opp-microvolt-speed1 = <759000>;
+			opp-microvolt-speed2 = <729000>;
+		};
+
+		opp-1000000000 {
+			opp-hz = /bits/ 64 <1000000000>;
+			opp-microvolt = <779000>;
+			opp-microvolt-speed0 = <779000>;
+			opp-microvolt-speed1 = <759000>;
+			opp-microvolt-speed2 = <729000>;
+		};
+
+		opp-1200000000 {
+			opp-hz = /bits/ 64 <1200000000>;
+			opp-microvolt = <829000>;
+			opp-microvolt-speed0 = <829000>;
+			opp-microvolt-speed1 = <789000>;
+			opp-microvolt-speed2 = <749000>;
+		};
+
+		opp-1404000000 {
+			opp-hz = /bits/ 64 <1404000000>;
+			opp-microvolt = <899000>;
+			opp-microvolt-speed0 = <899000>;
+			opp-microvolt-speed1 = <849000>;
+			opp-microvolt-speed2 = <789000>;
+		};
+
+		opp-1512000000 {
+			opp-hz = /bits/ 64 <1512000000>;
+			opp-microvolt = <929000>;
+			opp-microvolt-speed0 = <929000>;
+			opp-microvolt-speed1 = <889000>;
+			opp-microvolt-speed2 = <829000>;
+		};
+
+		opp-1608000000 {
+			opp-hz = /bits/ 64 <1608000000>;
+			opp-microvolt = <969000>;
+			opp-microvolt-speed0 = <969000>;
+			opp-microvolt-speed1 = <929000>;
+			opp-microvolt-speed2 = <849000>;
+		};
+
+		opp-1704000000 {
+			opp-hz = /bits/ 64 <1704000000>;
+			opp-microvolt = <999000>;
+			opp-microvolt-speed0 = <999000>;
+			opp-microvolt-speed1 = <949000>;
+			opp-microvolt-speed2 = <869000>;
+		};
+	};
+};
+
+&cpu0 {
+	operating-points-v2 = <&a35_opp_table>;
+	clocks = <&scmi_clk CLKID_CPU_CLK>;
+	clock-names = "cpu";
+	cpu-supply = <&vddcpu0>;
+};
+
+&cpu1 {
+	operating-points-v2 = <&a35_opp_table>;
+	clocks = <&scmi_clk CLKID_CPU_CLK>;
+	clock-names = "cpu";
+	cpu-supply = <&vddcpu0>;
+};

@@ -6,6 +6,8 @@
 /dts-v1/;
 
 #include "amlogic-a9.dtsi"
+#include "amlogic-a9-cpu-opp.dtsi"
+
 / {
 	model = "Amlogic A311DY3 BY401 Development Board";
 	compatible = "amlogic,by401", "amlogic,a9";

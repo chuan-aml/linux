@@ -1,0 +1,270 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Copyright (c) 2026 Amlogic, Inc. All rights reserved.
+ */
+
+/ {
+	a55_opp_table_2000: a55_opp_table_2000 {
+		compatible = "operating-points-v2";
+		opp-shared;
+
+		opp-100000000 {
+			opp-hz = /bits/ 64 <100000000 100000000>;
+			opp-microvolt = <679000 709000>;
+			opp-microvolt-speed0 = <679000 709000>;
+			opp-microvolt-speed1 = <679000 709000>;
+			opp-microvolt-speed2 = <679000 709000>;
+		};
+
+		opp-250000000 {
+			opp-hz = /bits/ 64 <250000000 250000000>;
+			opp-microvolt = <679000 709000>;
+			opp-microvolt-speed0 = <679000 709000>;
+			opp-microvolt-speed1 = <679000 709000>;
+			opp-microvolt-speed2 = <679000 709000>;
+		};
+
+		opp-500000000 {
+			opp-hz = /bits/ 64 <500000000 500000000>;
+			opp-microvolt = <679000 709000>;
+			opp-microvolt-speed0 = <679000 709000>;
+			opp-microvolt-speed1 = <679000 709000>;
+			opp-microvolt-speed2 = <679000 709000>;
+		};
+
+		opp-666666000 {
+			opp-hz = /bits/ 64 <666666000 666666000>;
+			opp-microvolt = <679000 709000>;
+			opp-microvolt-speed0 = <679000 709000>;
+			opp-microvolt-speed1 = <679000 709000>;
+			opp-microvolt-speed2 = <679000 709000>;
+		};
+
+		opp-1000000000 {
+			opp-hz = /bits/ 64 <1000000000 1000000000>;
+			opp-microvolt = <679000 709000>;
+			opp-microvolt-speed0 = <679000 709000>;
+			opp-microvolt-speed1 = <679000 709000>;
+			opp-microvolt-speed2 = <679000 709000>;
+		};
+
+		opp-1200000000 {
+			opp-hz = /bits/ 64 <1200000000 1000000000>;
+			opp-microvolt = <709000 709000>;
+			opp-microvolt-speed0 = <709000 709000>;
+			opp-microvolt-speed1 = <709000 709000>;
+			opp-microvolt-speed2 = <709000 709000>;
+		};
+
+		opp-1404000000 {
+			opp-hz = /bits/ 64 <1404000000 1128000000>;
+			opp-microvolt = <739000 739000>;
+			opp-microvolt-speed0 = <739000 739000>;
+			opp-microvolt-speed1 = <709000 709000>;
+			opp-microvolt-speed2 = <709000 709000>;
+		};
+
+		opp-1608000000 {
+			opp-hz = /bits/ 64 <1608000000 1296000000>;
+			opp-microvolt = <779000 779000>;
+			opp-microvolt-speed0 = <779000 779000>;
+			opp-microvolt-speed1 = <749000 749000>;
+			opp-microvolt-speed2 = <719000 719000>;
+		};
+
+		opp-1800000000 {
+			opp-hz = /bits/ 64 <1800000000 1440000000>;
+			opp-microvolt = <809000 809000>;
+			opp-microvolt-speed0 = <809000 809000>;
+			opp-microvolt-speed1 = <779000 779000>;
+			opp-microvolt-speed2 = <759000 759000>;
+		};
+
+		opp-2004000000 {
+			opp-hz = /bits/ 64 <2004000000 1608000000>;
+			opp-microvolt = <859000 859000>;
+			opp-microvolt-speed0 = <859000 859000>;
+			opp-microvolt-speed1 = <819000 819000>;
+			opp-microvolt-speed2 = <779000 779000>;
+		};
+
+	};
+
+	a78_opp_table_2400: a78_opp_table_2400 {
+		compatible = "operating-points-v2";
+		opp-shared;
+
+		opp-250000000 {
+			opp-hz = /bits/ 64 <250000000 250000000>;
+			opp-microvolt = <679000 709000 679000 709000>;
+			opp-microvolt-speed0 = <679000 709000 679000 709000>;
+			opp-microvolt-speed1 = <679000 709000 679000 709000>;
+			opp-microvolt-speed2 = <679000 709000 679000 709000>;
+		};
+
+		opp-500000000 {
+			opp-hz = /bits/ 64 <500000000 500000000>;
+			opp-microvolt = <679000 709000 679000 709000>;
+			opp-microvolt-speed0 = <679000 709000 679000 709000>;
+			opp-microvolt-speed1 = <679000 709000 679000 709000>;
+			opp-microvolt-speed2 = <679000 709000 679000 709000>;
+		};
+
+		opp-666666000 {
+			opp-hz = /bits/ 64 <666666000 666666000>;
+			opp-microvolt = <679000 709000 679000 709000>;
+			opp-microvolt-speed0 = <679000 709000 679000 709000>;
+			opp-microvolt-speed1 = <679000 709000 679000 709000>;
+			opp-microvolt-speed2 = <679000 709000 679000 709000>;
+		};
+
+		opp-1000000000 {
+			opp-hz = /bits/ 64 <1000000000 1000000000>;
+			opp-microvolt = <699000 709000 699000 709000>;
+			opp-microvolt-speed0 = <699000 709000 699000 709000>;
+			opp-microvolt-speed1 = <679000 709000 679000 709000>;
+			opp-microvolt-speed2 = <679000 709000 679000 709000>;
+		};
+
+		opp-1200000000 {
+			opp-hz = /bits/ 64 <1200000000 1000000000>;
+			opp-microvolt = <709000 709000 709000 709000>;
+			opp-microvolt-speed0 = <709000 709000 709000 709000>;
+			opp-microvolt-speed1 = <709000 709000 709000 709000>;
+			opp-microvolt-speed2 = <709000 709000 709000 709000>;
+		};
+
+		opp-1404000000 {
+			opp-hz = /bits/ 64 <1404000000 1128000000>;
+			opp-microvolt = <749000 749000 709000 709000>;
+			opp-microvolt-speed0 = <749000 749000 709000 709000>;
+			opp-microvolt-speed1 = <729000 729000 709000 709000>;
+			opp-microvolt-speed2 = <709000 709000 709000 709000>;
+		};
+
+		opp-1608000000 {
+			opp-hz = /bits/ 64 <1608000000 1296000000>;
+			opp-microvolt = <789000 789000 759000 759000>;
+			opp-microvolt-speed0 = <789000 789000 759000 759000>;
+			opp-microvolt-speed1 = <749000 749000 719000 719000>;
+			opp-microvolt-speed2 = <729000 729000 709000 709000>;
+		};
+
+		opp-1800000000 {
+			opp-hz = /bits/ 64 <1800000000 1440000000>;
+			opp-microvolt = <819000 819000 789000 789000>;
+			opp-microvolt-speed0 = <819000 819000 789000 789000>;
+			opp-microvolt-speed1 = <779000 779000 739000 739000>;
+			opp-microvolt-speed2 = <749000 749000 719000 719000>;
+		};
+
+		opp-2004000000 {
+			opp-hz = /bits/ 64 <2004000000 1608000000>;
+			opp-microvolt = <879000 879000 839000 839000>;
+			opp-microvolt-speed0 = <879000 879000 839000 839000>;
+			opp-microvolt-speed1 = <829000 829000 789000 789000>;
+			opp-microvolt-speed2 = <799000 799000 759000 759000>;
+		};
+
+		opp-2208000000 {
+			opp-hz = /bits/ 64 <2208000000 1776000000>;
+			opp-microvolt = <919000 919000 869000 869000>;
+			opp-microvolt-speed0 = <919000 919000 869000 869000>;
+			opp-microvolt-speed1 = <899000 899000 849000 849000>;
+			opp-microvolt-speed2 = <869000 869000 799000 799000>;
+		};
+
+		opp-2304000000 {
+			opp-hz = /bits/ 64 <2304000000 1800000000>;
+			opp-microvolt = <949000 949000 879000 879000>;
+			opp-microvolt-speed0 = <949000 949000 879000 879000>;
+			opp-microvolt-speed1 = <909000 909000 849000 849000>;
+			opp-microvolt-speed2 = <879000 879000 799000 799000>;
+		};
+
+		opp-2400000000 {
+			opp-hz = /bits/ 64 <2400000000 1800000000>;
+			opp-microvolt = <959000 959000 879000 879000>;
+			opp-microvolt-speed0 = <959000 959000 879000 879000>;
+			opp-microvolt-speed1 = <929000 929000 849000 849000>;
+			opp-microvolt-speed2 = <899000 899000 799000 799000>;
+		};
+
+	};
+};
+
+&cpu0 {
+	operating-points-v2 = <&a55_opp_table_2000>;
+	clocks = <&scmi_clk CLKID_CPU_CLK>,
+		 <&scmi_clk CLKID_DSU_CLK>;
+	clock-names = "cpu", "dsu";
+	cpu-supply = <&vddcpu0>;
+	cpu-sram-supply = <&vddcpu0_sram>;
+};
+
+&cpu1 {
+	operating-points-v2 = <&a55_opp_table_2000>;
+	clocks = <&scmi_clk CLKID_CPU_CLK>,
+		 <&scmi_clk CLKID_DSU_CLK>;
+	clock-names = "cpu", "dsu";
+	cpu-supply = <&vddcpu0>;
+	cpu-sram-supply = <&vddcpu0_sram>;
+};
+
+&cpu2 {
+	operating-points-v2 = <&a55_opp_table_2000>;
+	clocks = <&scmi_clk CLKID_CPU_CLK>,
+		 <&scmi_clk CLKID_DSU_CLK>;
+	clock-names = "cpu", "dsu";
+	cpu-supply = <&vddcpu0>;
+	cpu-sram-supply = <&vddcpu0_sram>;
+};
+
+&cpu3 {
+	operating-points-v2 = <&a55_opp_table_2000>;
+	clocks = <&scmi_clk CLKID_CPU_CLK>,
+		 <&scmi_clk CLKID_DSU_CLK>;
+	clock-names = "cpu", "dsu";
+	cpu-supply = <&vddcpu0>;
+	cpu-sram-supply = <&vddcpu0_sram>;
+};
+
+&cpu4 {
+	operating-points-v2 = <&a55_opp_table_2000>;
+	clocks = <&scmi_clk CLKID_CPU_CLK>,
+		 <&scmi_clk CLKID_DSU_CLK>;
+	clock-names = "cpu", "dsu";
+	cpu-supply = <&vddcpu0>;
+	cpu-sram-supply = <&vddcpu0_sram>;
+};
+
+&cpu5 {
+	operating-points-v2 = <&a55_opp_table_2000>;
+	clocks = <&scmi_clk CLKID_CPU_CLK>,
+		 <&scmi_clk CLKID_DSU_CLK>;
+	clock-names = "cpu", "dsu";
+	cpu-supply = <&vddcpu0>;
+	cpu-sram-supply = <&vddcpu0_sram>;
+};
+
+&cpu6 {
+	operating-points-v2 = <&a78_opp_table_2400>;
+	clocks = <&scmi_clk CLKID_A78_CLK>,
+		 <&scmi_clk CLKID_DSU_CLK>;
+	clock-names = "cpu", "dsu";
+	cpu-supply = <&vddcpu1>;
+	cpu-sram-supply = <&vddcpu1_sram>;
+	dsu-supply = <&vddcpu0>;
+	dsu-sram-supply = <&vddcpu0_sram>;
+};
+
+&cpu7 {
+	operating-points-v2 = <&a78_opp_table_2400>;
+	clocks = <&scmi_clk CLKID_A78_CLK>,
+		 <&scmi_clk CLKID_DSU_CLK>;
+	clock-names = "cpu", "dsu";
+	cpu-supply = <&vddcpu1>;
+	cpu-sram-supply = <&vddcpu1_sram>;
+	dsu-supply = <&vddcpu0>;
+	dsu-sram-supply = <&vddcpu0_sram>;
+};

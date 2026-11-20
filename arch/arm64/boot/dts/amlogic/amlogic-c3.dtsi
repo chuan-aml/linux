@@ -18,6 +18,13 @@
 		#address-cells = <2>;
 		#size-cells = <0>;
 
+		cpu-map {
+			cluster0 {
+				core0 { cpu = <&cpu0>; };
+				core1 { cpu = <&cpu1>; };
+			};
+		};
+
 		cpu0: cpu@0 {
 			device_type = "cpu";
 			compatible = "arm,cortex-a35";
@@ -92,12 +99,12 @@
 		};
 	};
 
-	sram@7f50e00 {
+	sram@7f50600 {
 		compatible = "mmio-sram";
-		reg = <0x0 0x07f50e00 0x0 0x100>;
+		reg = <0x0 0x07f50600 0x0 0x100>;
 		#address-cells = <1>;
 		#size-cells = <1>;
-		ranges = <0 0x0 0x07f50e00 0x100>;
+		ranges = <0 0x0 0x07f50600 0x100>;
 
 		scmi_shmem: sram@0 {
 			compatible = "arm,scmi-shmem";
@@ -118,6 +125,39 @@
 				#clock-cells = <1>;
 			};
 		};
+	};
+
+	vbat: fixedregulator@0 {
+		compatible = "regulator-fixed";
+		regulator-name = "12V";
+		regulator-min-microvolt = <12000000>;
+		regulator-max-microvolt = <12000000>;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	vddcpu0: pwm_b-regulator {
+		compatible = "pwm-regulator";
+		cpu0-supply = <&vbat>;
+		pwms = <&pwm_ab 1 1260 0>;
+		regulator-name = "vddcpu0";
+		regulator-min-microvolt = <689000>;
+		regulator-max-microvolt = <1049000>;
+		regulator-boot-on;
+		regulator-always-on;
+		regulator-ramp-delay = <150>;
+	};
+
+	vddee: pwm_a-regulator {
+		compatible = "pwm-regulator";
+		vddee-supply = <&vbat>;
+		pwms = <&pwm_ab 0 1260 0>;
+		regulator-name = "vddee";
+		regulator-min-microvolt = <701000>;
+		regulator-max-microvolt = <901000>;
+		regulator-boot-on;
+		regulator-always-on;
+		regulator-ramp-delay = <150>;
 	};
 
 	soc {
@@ -845,7 +885,6 @@
 				clocks = <&clkc_periphs CLKID_PWM_A>,
 					 <&clkc_periphs CLKID_PWM_B>;
 				#pwm-cells = <3>;
-				status = "disabled";
 			};
 
 			pwm_cd: pwm@5a000 {

@@ -3,6 +3,8 @@
  * Copyright (c) 2026 Amlogic, Inc. All rights reserved.
  */
 
+#include <dt-bindings/clock/amlogic,a9-aoclkc.h>
+#include <dt-bindings/clock/amlogic,a9-scmi-clkc.h>
 #include <dt-bindings/interrupt-controller/irq.h>
 #include <dt-bindings/interrupt-controller/arm-gic.h>
 #include <dt-bindings/gpio/gpio.h>
@@ -14,6 +16,22 @@
 	cpus {
 		#address-cells = <2>;
 		#size-cells = <0>;
+
+		cpu-map {
+			cluster0 {
+				core0 { cpu = <&cpu0>; };
+				core1 { cpu = <&cpu1>; };
+				core2 { cpu = <&cpu2>; };
+				core3 { cpu = <&cpu3>; };
+				core4 { cpu = <&cpu4>; };
+				core5 { cpu = <&cpu5>; };
+			};
+
+			cluster1 {
+				core0 { cpu = <&cpu6>; };
+				core1 { cpu = <&cpu7>; };
+			};
+		};
 
 		cpu0: cpu@0 {
 			device_type = "cpu";
@@ -90,6 +108,103 @@
 		clock-frequency = <24000000>;
 		clock-output-names = "xtal";
 		#clock-cells = <0>;
+	};
+
+	sram@f3c58c00 {
+		compatible = "mmio-sram";
+		reg = <0x0 0xf3c58c00 0x0 0x100>;
+		#address-cells = <1>;
+		#size-cells = <1>;
+		ranges = <0x0 0x0 0xf3c58c00 0x100>;
+
+		scmi_shmem: sram@0 {
+			compatible = "arm,scmi-shmem";
+			reg = <0x0 0x100>;
+		};
+	};
+
+	firmware {
+		scmi: scmi {
+			compatible = "arm,scmi-smc";
+			arm,smc-id = <0x820000c1>;
+			shmem = <&scmi_shmem>;
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			scmi_clk: protocol@14 {
+				reg = <0x14>;
+				#clock-cells = <1>;
+			};
+		};
+	};
+
+	vin_12v_standby_reg: regulator-vin-12v {
+		compatible = "regulator-fixed";
+		regulator-name = "VMIN_12V_STANDBY";
+		regulator-min-microvolt = <12000000>;
+		regulator-max-microvolt = <12000000>;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	vdd1v8_ao_reg: regulator-ao-vdd1v8 {
+		vin-supply = <&vin_12v_standby_reg>;
+		compatible = "regulator-fixed";
+		regulator-name = "VDD1V8_AO";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		regulator-boot-on;
+		regulator-always-on;
+	};
+
+	vddcpu0: pwm_d-regulator {
+		compatible = "pwm-regulator";
+		regulator-name = "a55";
+		regulator-min-microvolt = <679000>;
+		regulator-max-microvolt = <979000>;
+		pwms = <&pwm_d 0 1260 0>;
+		pwm-dutycycle-range = <100 0>;
+		regulator-boot-on;
+		regulator-always-on;
+		regulator-ramp-delay = <750>;
+	};
+
+	vddcpu0_sram: pwm_c-regulator {
+		vin-supply = <&vdd1v8_ao_reg>;
+		compatible = "pwm-regulator";
+		regulator-name = "a55_sram";
+		regulator-min-microvolt = <679000>;
+		regulator-max-microvolt = <979000>;
+		pwms = <&pwm_c 0 1260 0>;
+		pwm-dutycycle-range = <100 0>;
+		regulator-boot-on;
+		regulator-always-on;
+		regulator-ramp-delay = <750>;
+	};
+
+	vddcpu1: pwm_a-regulator {
+		compatible = "pwm-regulator";
+		regulator-name = "a78";
+		regulator-min-microvolt = <679000>;
+		regulator-max-microvolt = <979000>;
+		pwms = <&pwm_a 0 1260 0>;
+		pwm-dutycycle-range = <100 0>;
+		regulator-boot-on;
+		regulator-always-on;
+		regulator-ramp-delay = <750>;
+	};
+
+	vddcpu1_sram: pwm_b-regulator {
+		vin-supply = <&vdd1v8_ao_reg>;
+		compatible = "pwm-regulator";
+		regulator-name = "a78_sram";
+		regulator-min-microvolt = <679000>;
+		regulator-max-microvolt = <979000>;
+		pwms = <&pwm_b 0 1260 0>;
+		pwm-dutycycle-range = <100 0>;
+		regulator-boot-on;
+		regulator-always-on;
+		regulator-ramp-delay = <750>;
 	};
 
 	soc {
@@ -209,6 +324,22 @@
 			#size-cells = <2>;
 			ranges = <0x0 0x0 0x0 0xffa00000 0x0 0x100000>;
 
+			clkc_AO: clock-controller@0 {
+				compatible = "amlogic,a9-aoclkc";
+				reg = <0x0 0x0 0x0 0x58>;
+				#clock-cells = <1>;
+				clocks = <&xtal>,
+					 <&scmi_clk CLKID_FCLK_DIV3>,
+					 <&scmi_clk CLKID_FCLK_DIV4>,
+					 <&scmi_clk CLKID_FCLK_DIV5>,
+					 <&scmi_clk CLKID_SYS_CLK>;
+				clock-names = "xtal",
+					      "fdiv3",
+					      "fdiv4",
+					      "fdiv5",
+					      "sys";
+			};
+
 			aobus_pinctrl: pinctrl@4000 {
 				compatible = "amlogic,pinctrl-a9";
 				#address-cells = <2>;
@@ -246,6 +377,46 @@
 					#gpio-cells = <2>;
 					gpio-ranges = <&aobus_pinctrl 0 (AMLOGIC_GPIO_TEST_N<<8) 1>;
 				};
+
+				func-pwm-a {
+					pwm_a_pins1: group-pwm-a-pins1 {
+						pinmux = <AML_PINMUX(AMLOGIC_GPIO_D, 10, 3)>;
+					};
+
+					pwm_a_pins2: group-pwm-a-pins2 {
+						pinmux = <AML_PINMUX(AMLOGIC_GPIO_AO, 0, 1)>;
+					};
+
+					pwm_a_pins3: group-pwm-a-pins3 {
+						pinmux = <AML_PINMUX(AMLOGIC_GPIO_AO, 11, 2)>;
+					};
+
+					pwm_a_hiz_pins: group-pwm-a-hiz-pins {
+						pinmux = <AML_PINMUX(AMLOGIC_GPIO_D, 10, 1)>;
+					};
+				};
+
+				func-pwm-b {
+					pwm_b_pins1: group-pwm-b-pins {
+						pinmux = <AML_PINMUX(AMLOGIC_GPIO_AO, 1, 1)>;
+					};
+				};
+
+				func-pwm-c {
+					pwm_c_pins1: group-pwm-c-pins {
+						pinmux = <AML_PINMUX(AMLOGIC_GPIO_AO, 2, 1)>;
+					};
+
+					pwm_c_hiz_pins: group-pwm-c-hiz-pins {
+						pinmux = <AML_PINMUX(AMLOGIC_GPIO_D, 10, 4)>;
+					};
+				};
+
+				func-pwm-d {
+					pwm_d_pins1: group-pwm-d-pins {
+						pinmux = <AML_PINMUX(AMLOGIC_GPIO_AO, 3, 1)>;
+					};
+				};
 			};
 
 			gpio_ao_intc: interrupt-controller@4080 {
@@ -257,6 +428,34 @@
 				amlogic,channel-interrupts =
 					<384 385 386 387 388 389 390 391 392 393
 					394 395 396 397 398 399 400 401 402 403>;
+			};
+
+			pwm_a: pwm@10000 {
+				compatible = "amlogic,s7-pwm";
+				reg = <0x0 0x10000 0x0 0x24>;
+				#pwm-cells = <3>;
+				clocks = <&clkc_AO CLKID_AO_PWM_A>;
+			};
+
+			pwm_b: pwm@10200 {
+				compatible = "amlogic,s7-pwm";
+				reg = <0x0 0x10200 0x0 0x24>;
+				#pwm-cells = <3>;
+				clocks = <&clkc_AO CLKID_AO_PWM_B>;
+			};
+
+			pwm_c: pwm@10400 {
+				compatible = "amlogic,s7-pwm";
+				reg = <0x0 0x10400 0x0 0x24>;
+				#pwm-cells = <3>;
+				clocks = <&clkc_AO CLKID_AO_PWM_C>;
+			};
+
+			pwm_d: pwm@10600 {
+				compatible = "amlogic,s7-pwm";
+				reg = <0x0 0x10600 0x0 0x24>;
+				#pwm-cells = <3>;
+				clocks = <&clkc_AO CLKID_AO_PWM_D>;
 			};
 
 			uart_b: serial@1e000 {
