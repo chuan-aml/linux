@@ -31,6 +31,7 @@ struct private_data {
 	struct device *cpu_dev;
 	struct cpufreq_frequency_table *freq_table;
 	bool have_static_opps;
+	bool have_multi_clk;
 	int opp_token;
 };
 
@@ -50,10 +51,25 @@ static struct private_data *cpufreq_dt_find_data(int cpu)
 
 static int set_target(struct cpufreq_policy *policy, unsigned int index)
 {
+	struct dev_pm_opp *opp;
 	struct private_data *priv = policy->driver_data;
-	unsigned long freq = policy->freq_table[index].frequency;
+	unsigned long freq = policy->freq_table[index].frequency * 1000UL;
+	int ret;
 
-	return dev_pm_opp_set_rate(priv->cpu_dev, freq * 1000);
+	if (!priv->have_multi_clk)
+		return dev_pm_opp_set_rate(priv->cpu_dev, freq);
+
+	/*
+	 * The first clock in a multi-clock OPP table is the primary clock.
+	 */
+	opp = dev_pm_opp_find_freq_ceil_indexed(priv->cpu_dev, &freq, 0);
+	if (IS_ERR(opp))
+		return PTR_ERR(opp);
+
+	ret = dev_pm_opp_set_opp(priv->cpu_dev, opp);
+	dev_pm_opp_put(opp);
+
+	return ret;
 }
 
 /*
@@ -244,6 +260,15 @@ static int dt_cpufreq_early_init(struct device *dev, int cpu)
 			dev_err(cpu_dev, "%s: failed to mark OPPs as shared: %d\n",
 				__func__, ret);
 	}
+
+	ret = dev_pm_opp_get_clk_count(cpu_dev);
+	if (ret < 0) {
+		dev_err(cpu_dev, "failed to get OPP clock count: %d\n", ret);
+		goto out;
+	}
+
+	if (ret > 1)
+		priv->have_multi_clk = true;
 
 	ret = dev_pm_opp_init_cpufreq_table(cpu_dev, &priv->freq_table);
 	if (ret) {
