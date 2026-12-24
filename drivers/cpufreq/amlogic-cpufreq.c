@@ -4,7 +4,8 @@
  *
  * This driver provides SoC-specific CPUFreq support for Amlogic platforms.
  * It identifies CPU clusters, configures their OPP tables using speed-bin
- * information from the secure monitor, and handles CPU/DSU clocks.
+ * information from the secure monitor, and handles CPU/DSU clocks and
+ * regulators, including resources shared between clusters.
  *
  * The generic CPUFreq policy and frequency scaling are handled by
  * cpufreq-dt.
@@ -22,12 +23,15 @@
 #include <linux/of.h>
 #include <linux/platform_device.h>
 #include <linux/pm_opp.h>
+#include <linux/regulator/consumer.h>
 #include <linux/string.h>
 
 #include "cpufreq-dt.h"
 
 #define AMLOGIC_CPUFREQ_MAX_BIN		3
 #define AMLOGIC_CPUFREQ_MAX_CLUSTERS	2
+#define AMLOGIC_CPUFREQ_MAX_SUPPLIES	4
+
 #define AMLOGIC_CPUFREQ_CPU_CLK		0
 #define AMLOGIC_CPUFREQ_DSU_CLK		1
 
@@ -39,7 +43,11 @@ struct amlogic_cpufreq_soc_data {
 	u8 cluster_ids[NR_CPUS];
 	bool has_dsu;
 	bool supported_hw;
+	bool shared_dsu;
 	const char * const *clk_names;
+	const char * const *regulator_names[AMLOGIC_CPUFREQ_MAX_CLUSTERS];
+	const char * const (*shared_regulators)[AMLOGIC_CPUFREQ_MAX_CLUSTERS];
+	unsigned int num_shared_regulators;
 };
 
 /*
@@ -114,6 +122,43 @@ static int amlogic_cpufreq_get_speed_bin(struct device *dev,
 	return bin;
 }
 
+/*
+ * Set the voltage of each supply according to the target OPP.
+ *
+ * CPU and SRAM may have different voltage requirements at the same operating
+ * frequency. Keep the per-supply requests instead of relying solely on the
+ * regulator coupling mechanism to determine their targets.
+ */
+static int amlogic_cpufreq_config_regulators(struct device *dev,
+					     struct dev_pm_opp *old_opp,
+					     struct dev_pm_opp *new_opp,
+					     struct regulator **regulators,
+					     unsigned int count)
+{
+	struct dev_pm_opp_supply supplies[AMLOGIC_CPUFREQ_MAX_SUPPLIES];
+	int i, ret;
+
+	if (count > ARRAY_SIZE(supplies))
+		return -E2BIG;
+
+	ret = dev_pm_opp_get_supplies(new_opp, supplies);
+	if (ret)
+		return ret;
+
+	for (i = 0; i < count; i++) {
+		ret = regulator_set_voltage(regulators[i], supplies[i].u_volt,
+					    INT_MAX);
+		if (ret) {
+			dev_err(dev,
+				"failed to set regulator %u voltage to %lu uV: %d\n",
+				i, supplies[i].u_volt, ret);
+			return ret;
+		}
+	}
+
+	return 0;
+}
+
 static int amlogic_cpufreq_config_clks(struct device *dev,
 				       struct opp_table *opp_table,
 				       struct dev_pm_opp *opp, void *data,
@@ -140,11 +185,40 @@ static int amlogic_cpufreq_config_clks(struct device *dev,
 	if (!dsu_rate)
 		return -EINVAL;
 
-	/*
-	 * Increase the DSU clock before the CPU clock when scaling up,
-	 * and decrease the CPU clock before the DSU clock when scaling
-	 * down.
-	 */
+	if (cluster->soc_data->shared_dsu) {
+		/*
+		 * Increase the DSU clock before the CPU clock when scaling up,
+		 * and decrease the CPU clock before the DSU clock when scaling
+		 * down.
+		 *
+		 * Each cluster's OPP table maintains a minimum-rate constraint
+		 * on the shared DSU clock. The clock framework keeps the DSU
+		 * clock at or above the maximum requirement of all active
+		 * clusters.
+		 */
+		if (!scaling_down) {
+			ret = clk_set_min_rate(cluster->dsu_clk, dsu_rate);
+			if (ret)
+				return ret;
+
+			ret = clk_set_rate(cluster->dsu_clk, dsu_rate);
+			if (ret)
+				return ret;
+
+			return clk_set_rate(cluster->cpu_clk, cpu_rate);
+		}
+
+		ret = clk_set_rate(cluster->cpu_clk, cpu_rate);
+		if (ret)
+			return ret;
+
+		ret = clk_set_min_rate(cluster->dsu_clk, dsu_rate);
+		if (ret)
+			return ret;
+
+		return clk_set_rate(cluster->dsu_clk, dsu_rate);
+	}
+
 	if (!scaling_down) {
 		ret = clk_set_rate(cluster->dsu_clk, dsu_rate);
 		if (ret)
@@ -160,6 +234,242 @@ static int amlogic_cpufreq_config_clks(struct device *dev,
 	return clk_set_rate(cluster->dsu_clk, dsu_rate);
 }
 
+/*
+ * Establish temporary voltage constraints for shared regulators.
+ *
+ * This function must not access OPP tables. It reads the current voltage
+ * from each active cluster's regulator handle and applies the maximum
+ * current voltage to all handles belonging to the same shared rail.
+ *
+ * The handles are kept until the initial OPP requests have been established.
+ */
+static int amlogic_cpufreq_init_shared_regulators(
+		struct amlogic_cpufreq *priv,
+		struct device **cpu_devs,
+		struct regulator *shared_regs[AMLOGIC_CPUFREQ_MAX_SUPPLIES]
+					     [AMLOGIC_CPUFREQ_MAX_CLUSTERS])
+{
+	const struct amlogic_cpufreq_soc_data *soc = priv->soc_data;
+	unsigned int i, cluster, members;
+	unsigned int max_uv;
+	int uv, ret;
+
+	for (i = 0; i < soc->num_shared_regulators; i++) {
+		members = 0;
+		max_uv = 0;
+
+		for (cluster = 0; cluster < soc->num_clusters; cluster++) {
+			const char *name = soc->shared_regulators[i][cluster];
+			struct device *cpu_dev = cpu_devs[cluster];
+			struct regulator *reg;
+
+			if (!name || !cpu_dev)
+				continue;
+
+			reg = regulator_get(cpu_dev, name);
+			if (IS_ERR(reg)) {
+				ret = PTR_ERR(reg);
+				goto err;
+			}
+
+			shared_regs[i][cluster] = reg;
+
+			uv = regulator_get_voltage(reg);
+			if (uv <= 0) {
+				ret = uv ? uv : -EINVAL;
+				goto err;
+			}
+
+			max_uv = max(max_uv, (unsigned int)uv);
+			members++;
+		}
+
+		/* No cross-cluster constraint is needed for one consumer. */
+		if (members < 2)
+			continue;
+
+		for (cluster = 0; cluster < soc->num_clusters; cluster++) {
+			struct regulator *reg = shared_regs[i][cluster];
+
+			if (!reg)
+				continue;
+
+			ret = regulator_set_voltage(reg, max_uv, INT_MAX);
+			if (ret)
+				goto err;
+		}
+	}
+
+	return 0;
+
+err:
+	for (i = 0; i < soc->num_shared_regulators; i++) {
+		for (cluster = 0; cluster < soc->num_clusters; cluster++) {
+			if (shared_regs[i][cluster]) {
+				regulator_put(shared_regs[i][cluster]);
+				shared_regs[i][cluster] = NULL;
+			}
+		}
+	}
+
+	return ret;
+}
+
+static void amlogic_cpufreq_put_shared_regulators(
+		struct amlogic_cpufreq *priv,
+		struct regulator *shared_regs[AMLOGIC_CPUFREQ_MAX_SUPPLIES]
+					     [AMLOGIC_CPUFREQ_MAX_CLUSTERS])
+{
+	unsigned int i, cluster;
+
+	for (i = 0; i < priv->soc_data->num_shared_regulators; i++) {
+		for (cluster = 0; cluster < priv->soc_data->num_clusters;
+		     cluster++) {
+			if (shared_regs[i][cluster]) {
+				regulator_put(shared_regs[i][cluster]);
+				shared_regs[i][cluster] = NULL;
+			}
+		}
+	}
+}
+
+/*
+ * Hold the shared DSU clock at its current hardware rate before cpufreq-dt
+ * initializes the OPP tables.
+ *
+ * This prevents the first cluster's initial OPP setup from lowering the
+ * shared DSU clock before the other cluster has established its constraint.
+ */
+static int amlogic_cpufreq_init_shared_dsu(struct amlogic_cpufreq *priv,
+					   struct device **cpu_devs)
+{
+	unsigned long dsu_rate = 0;
+	unsigned int i;
+	int ret;
+
+	if (!priv->soc_data->shared_dsu)
+		return 0;
+
+	for (i = 0; i < priv->soc_data->num_clusters; i++) {
+		struct amlogic_cpufreq_cluster *cluster = &priv->clusters[i];
+
+		if (!cpu_devs[i])
+			continue;
+
+		if (!cluster->dsu_clk)
+			return -EINVAL;
+
+		dsu_rate = clk_get_rate(cluster->dsu_clk);
+		if (dsu_rate)
+			break;
+	}
+
+	if (!dsu_rate)
+		return -EINVAL;
+
+	for (i = 0; i < priv->soc_data->num_clusters; i++) {
+		struct amlogic_cpufreq_cluster *cluster = &priv->clusters[i];
+
+		if (!cpu_devs[i])
+			continue;
+
+		ret = clk_set_min_rate(cluster->dsu_clk, dsu_rate);
+		if (ret)
+			return ret;
+	}
+
+	return 0;
+}
+
+/*
+ * Initialize shared-resource protection before cpufreq-dt registration.
+ *
+ * No OPP API may be used here because the OPP tables have not yet been
+ * initialized by cpufreq-dt.
+ */
+static int amlogic_cpufreq_hold_shared_resources(
+		struct amlogic_cpufreq *priv,
+		struct device **cpu_devs,
+		struct regulator *shared_regs[AMLOGIC_CPUFREQ_MAX_SUPPLIES]
+					     [AMLOGIC_CPUFREQ_MAX_CLUSTERS])
+{
+	int ret;
+
+	ret = amlogic_cpufreq_init_shared_dsu(priv, cpu_devs);
+	if (ret)
+		return ret;
+
+	return amlogic_cpufreq_init_shared_regulators(priv, cpu_devs,
+						      shared_regs);
+}
+
+/*
+ * Synchronize each active cluster to its current boot OPP.
+ *
+ * This function is called only after cpufreq_dt_pdev_register(), when the
+ * OPP tables are available.
+ *
+ * All boot OPPs are looked up before applying any of them. This ensures
+ * that a lookup failure does not leave only part of the clusters initialized.
+ */
+static int amlogic_cpufreq_init_boot_opps(struct amlogic_cpufreq *priv,
+					  struct device **cpu_devs)
+{
+	struct dev_pm_opp *boot_opps[AMLOGIC_CPUFREQ_MAX_CLUSTERS] = {};
+	unsigned int i;
+	int ret = 0;
+
+	for (i = 0; i < priv->soc_data->num_clusters; i++) {
+		struct amlogic_cpufreq_cluster *cluster = &priv->clusters[i];
+		struct device *cpu_dev = cpu_devs[i];
+		unsigned long cpu_rate;
+
+		if (!cpu_dev)
+			continue;
+
+		if (!cluster->cpu_clk) {
+			ret = -EINVAL;
+			goto out;
+		}
+
+		cpu_rate = clk_get_rate(cluster->cpu_clk);
+		if (!cpu_rate) {
+			ret = dev_err_probe(cpu_dev, -EINVAL,
+					    "CPU clock has zero rate\n");
+			goto out;
+		}
+
+		boot_opps[i] = dev_pm_opp_find_freq_ceil_indexed(
+						cpu_dev, &cpu_rate,
+						AMLOGIC_CPUFREQ_CPU_CLK);
+		if (IS_ERR(boot_opps[i])) {
+			ret = dev_err_probe(cpu_dev, PTR_ERR(boot_opps[i]),
+					    "failed to find boot OPP\n");
+			boot_opps[i] = NULL;
+			goto out;
+		}
+	}
+
+	for (i = 0; i < priv->soc_data->num_clusters; i++) {
+		if (!cpu_devs[i])
+			continue;
+
+		ret = dev_pm_opp_set_opp(cpu_devs[i], boot_opps[i]);
+		if (ret) {
+			dev_err_probe(cpu_devs[i], ret,
+				      "failed to initialize cluster%u OPP\n", i);
+			goto out;
+		}
+	}
+
+out:
+	for (i = 0; i < priv->soc_data->num_clusters; i++) {
+		if (boot_opps[i])
+			dev_pm_opp_put(boot_opps[i]);
+	}
+
+	return ret;
+}
 
 static int amlogic_cpufreq_init_cluster_clks(struct amlogic_cpufreq *priv,
 					     unsigned int cluster_id,
@@ -232,6 +542,8 @@ static void amlogic_cpufreq_clear_config(struct amlogic_cpufreq *priv)
 
 static int amlogic_cpufreq_probe(struct platform_device *pdev)
 {
+	struct regulator *shared_regs[AMLOGIC_CPUFREQ_MAX_SUPPLIES]
+				     [AMLOGIC_CPUFREQ_MAX_CLUSTERS] = {};
 	struct device *cpu_devs[AMLOGIC_CPUFREQ_MAX_CLUSTERS] = {};
 	int speed_bins[AMLOGIC_CPUFREQ_MAX_CLUSTERS] = { -1, -1 };
 	struct dev_pm_opp_config config = {};
@@ -256,6 +568,9 @@ static int amlogic_cpufreq_probe(struct platform_device *pdev)
 		config.clk_names = priv->soc_data->clk_names;
 		config.config_clks = amlogic_cpufreq_config_clks;
 	}
+
+	if (priv->soc_data->regulator_names[0])
+		config.config_regulators = amlogic_cpufreq_config_regulators;
 
 	for_each_present_cpu(cpu) {
 		struct device *cpu_dev = get_cpu_device(cpu);
@@ -307,6 +622,9 @@ static int amlogic_cpufreq_probe(struct platform_device *pdev)
 		snprintf(name, sizeof(name), "speed%d", speed_bins[cluster_id]);
 		config.prop_name = name;
 
+		config.regulator_names =
+			priv->soc_data->regulator_names[cluster_id];
+
 		if (priv->soc_data->supported_hw) {
 			supported_hw = BIT(speed_bins[cluster_id]);
 			config.supported_hw = &supported_hw;
@@ -323,17 +641,49 @@ static int amlogic_cpufreq_probe(struct platform_device *pdev)
 		cpumask_set_cpu(cpu, &priv->configured_cpus);
 	}
 
+	/*
+	 * Stage 1: hold shared resources using only their current hardware
+	 * state. OPP tables are not available yet.
+	 */
+	ret = amlogic_cpufreq_hold_shared_resources(priv, cpu_devs,
+						    shared_regs);
+	if (ret)
+		goto clear_shared_resources;
+
+	/*
+	 * Stage 2: register cpufreq-dt. Its probe initializes the OPP tables.
+	 */
 	priv->cpufreq_dt = cpufreq_dt_pdev_register(dev);
 	if (IS_ERR(priv->cpufreq_dt)) {
 		ret = PTR_ERR(priv->cpufreq_dt);
 		priv->cpufreq_dt = NULL;
-		goto clear_config;
+		goto clear_shared_resources;
 	}
+
+	/*
+	 * Stage 3: establish each cluster's initial OPP request. The temporary
+	 * shared regulator handles remain held throughout this operation.
+	 */
+	ret = amlogic_cpufreq_init_boot_opps(priv, cpu_devs);
+	if (ret) {
+		platform_device_unregister(priv->cpufreq_dt);
+		priv->cpufreq_dt = NULL;
+		goto clear_shared_resources;
+	}
+
+	/*
+	 * All active clusters now have their initial OPP requests. Release
+	 * the temporary regulator handles; OPP configuration owns the
+	 * persistent regulator requests from this point onward.
+	 */
+	amlogic_cpufreq_put_shared_regulators(priv, shared_regs);
 
 	platform_set_drvdata(pdev, priv);
 
 	return 0;
 
+clear_shared_resources:
+	amlogic_cpufreq_put_shared_regulators(priv, shared_regs);
 clear_config:
 	amlogic_cpufreq_clear_config(priv);
 
@@ -377,6 +727,59 @@ static const struct amlogic_cpufreq_soc_data amlogic_a5_data = {
 	.clk_names = amlogic_a5_clk_names,
 };
 
+/*
+ * On A9, cluster0 CPUs and the shared DSU use the same regulator rails. The
+ * corresponding CPU/DSU SRAM supplies share another regulator rail.
+ *
+ * The shared rails are also used by cluster1's DSU supply requests. Regulator
+ * constraints from both clusters are aggregated, with the highest voltage
+ * requirement determining the rail voltage.
+ */
+static const char * const amlogic_a9_cluster0_regulator_names[] = {
+	"cpu", "cpu-sram", NULL
+};
+
+static const char * const amlogic_a9_cluster1_regulator_names[] = {
+	"cpu", "cpu-sram", "dsu", "dsu-sram", NULL
+};
+
+/*
+ * A9: 6x Cortex-A55 + 2x Cortex-A78.
+ *
+ * Two CPU clusters share one DSU clock. Cluster0 CPUs and the DSU share the
+ * same CPU/DSU and SRAM regulator rails, while cluster1 CPUs have independent
+ * supplies. Cluster1's DSU supply requests share the rails used by cluster0
+ * CPUs.
+ */
+static const char * const
+amlogic_a9_shared_regs[][AMLOGIC_CPUFREQ_MAX_CLUSTERS] = {
+	{
+		[0] = "cpu",
+		[1] = "dsu",
+	},
+	{
+		[0] = "cpu-sram",
+		[1] = "dsu-sram",
+	},
+};
+
+static const struct amlogic_cpufreq_soc_data amlogic_a9_data = {
+	.num_clusters = 2,
+	.cluster_ids = {
+		0, 0, 0, 0, 0, 0,	/* cluster0 */
+		1, 1			/* cluster1 */
+	},
+	.has_dsu = true,
+	.shared_dsu = true,
+	.clk_names = amlogic_a5_clk_names,
+	.regulator_names = {
+		[0] = amlogic_a9_cluster0_regulator_names,
+		[1] = amlogic_a9_cluster1_regulator_names,
+	},
+	.shared_regulators = amlogic_a9_shared_regs,
+	.num_shared_regulators = ARRAY_SIZE(amlogic_a9_shared_regs),
+};
+
 /* C3: 2x Cortex-A35, single cluster, one CPU clock and regulator. */
 static const struct amlogic_cpufreq_soc_data amlogic_c3_data = {
 	.num_clusters = 1,
@@ -416,6 +819,7 @@ static const struct amlogic_cpufreq_soc_data amlogic_t7_data = {
 static const struct of_device_id amlogic_cpufreq_match_list[] = {
 	{ .compatible = "amlogic,a4", .data = &amlogic_a4_data },
 	{ .compatible = "amlogic,a5", .data = &amlogic_a5_data },
+	{ .compatible = "amlogic,a9", .data = &amlogic_a9_data },
 	{ .compatible = "amlogic,c3", .data = &amlogic_c3_data },
 	{ .compatible = "amlogic,s4", .data = &amlogic_s4_data },
 	{ .compatible = "amlogic,s6", .data = &amlogic_s6_data },
