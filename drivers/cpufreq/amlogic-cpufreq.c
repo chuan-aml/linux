@@ -217,10 +217,23 @@ static const struct amlogic_cpufreq_soc_data amlogic_s4_data = {
 	.cluster_ids = { 0, 0, 0, 0 },
 };
 
+/*
+ * T7: 4x Cortex-A53 + 4x Cortex-A73.
+ * Two independent clusters, each with its own CPU clock and regulator.
+ */
+static const struct amlogic_cpufreq_soc_data amlogic_t7_data = {
+	.num_clusters = 2,
+	.cluster_ids = {
+		0, 0, 0, 0,	/* cluster0 */
+		1, 1, 1, 1	/* cluster1 */
+	},
+};
+
 static const struct of_device_id amlogic_cpufreq_match_list[] = {
 	{ .compatible = "amlogic,a4", .data = &amlogic_a4_data },
 	{ .compatible = "amlogic,c3", .data = &amlogic_c3_data },
 	{ .compatible = "amlogic,s4", .data = &amlogic_s4_data },
+	{ .compatible = "amlogic,t7", .data = &amlogic_t7_data },
 	{}
 };
 MODULE_DEVICE_TABLE(of, amlogic_cpufreq_match_list);
