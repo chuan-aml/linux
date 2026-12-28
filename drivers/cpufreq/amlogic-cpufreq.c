@@ -38,6 +38,7 @@ struct amlogic_cpufreq_soc_data {
 	/* Cluster ID indexed by Linux logical CPU ID. */
 	u8 cluster_ids[NR_CPUS];
 	bool has_dsu;
+	bool supported_hw;
 	const char * const *clk_names;
 };
 
@@ -236,6 +237,7 @@ static int amlogic_cpufreq_probe(struct platform_device *pdev)
 	struct dev_pm_opp_config config = {};
 	struct device *dev = &pdev->dev;
 	struct amlogic_cpufreq *priv;
+	unsigned int supported_hw;
 	int cluster_id, ret;
 	unsigned int cpu;
 	char name[16];
@@ -304,6 +306,12 @@ static int amlogic_cpufreq_probe(struct platform_device *pdev)
 
 		snprintf(name, sizeof(name), "speed%d", speed_bins[cluster_id]);
 		config.prop_name = name;
+
+		if (priv->soc_data->supported_hw) {
+			supported_hw = BIT(speed_bins[cluster_id]);
+			config.supported_hw = &supported_hw;
+			config.supported_hw_count = 1;
+		}
 
 		ret = dev_pm_opp_set_config(cpu_dev, &config);
 		if (ret < 0)
@@ -382,6 +390,18 @@ static const struct amlogic_cpufreq_soc_data amlogic_s4_data = {
 };
 
 /*
+ * S6: 4x Cortex-A510, single cluster with separate CPU and DSU clocks sharing
+ * one regulator.
+ */
+static const struct amlogic_cpufreq_soc_data amlogic_s6_data = {
+	.num_clusters = 1,
+	.cluster_ids = { 0, 0, 0, 0 },
+	.has_dsu = true,
+	.supported_hw = true,
+	.clk_names = amlogic_a5_clk_names,
+};
+
+/*
  * T7: 4x Cortex-A53 + 4x Cortex-A73.
  * Two independent clusters, each with its own CPU clock and regulator.
  */
@@ -398,6 +418,7 @@ static const struct of_device_id amlogic_cpufreq_match_list[] = {
 	{ .compatible = "amlogic,a5", .data = &amlogic_a5_data },
 	{ .compatible = "amlogic,c3", .data = &amlogic_c3_data },
 	{ .compatible = "amlogic,s4", .data = &amlogic_s4_data },
+	{ .compatible = "amlogic,s6", .data = &amlogic_s6_data },
 	{ .compatible = "amlogic,s7", .data = &amlogic_a5_data },
 	{ .compatible = "amlogic,s7d", .data = &amlogic_a5_data },
 	{ .compatible = "amlogic,t7", .data = &amlogic_t7_data },
